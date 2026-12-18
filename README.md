@@ -1,4 +1,4 @@
-# silt
+# Silt
 
 A key-value storage engine in Java, built the way LevelDB and RocksDB are: a write-ahead log, an in-memory memtable, and immutable sorted tables on disk that get merged in the background. It ships with a server that speaks the Redis protocol, so `redis-cli` and normal Redis client libraries can talk to it.
 
