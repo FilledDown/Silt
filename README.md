@@ -4,8 +4,7 @@ A key-value storage engine in Java, built the way LevelDB and RocksDB are: a wri
 
 No dependencies. Java 21.
 
-## Run it
-
+### run it
 ```
 javac -d out src/silt/*.java
 java -cp out silt.Server 6380 data
@@ -32,8 +31,7 @@ java -cp out silt.SiltTest
 java -cp out silt.Bench 500000
 ```
 
-## How a write gets to disk
-
+### how a write gets to disk
 1. It's appended to the log (`wal-N.log`) as `[len][crc32c][type][key][value]`. With `sync` on, every append is fsynced.
 2. It goes into the memtable, a `ConcurrentSkipListMap`.
 3. Once the memtable passes 4 MB, it's frozen, a fresh log starts, and the frozen one gets written out as a sorted table (`N.sst`). Reads keep checking the frozen memtable until the table is in place.
@@ -41,8 +39,7 @@ java -cp out silt.Bench 500000
 
 The table list lives in `MANIFEST`. It's always written to a temp file and renamed over the old one, so a crash leaves either the old list or the new one, never half of each.
 
-## Table format
-
+### table format
 ```
 [data block]...[index][bloom][footer]
 ```
@@ -53,20 +50,17 @@ The table list lives in `MANIFEST`. It's always written to a temp file and renam
 - Blocks are checked against their CRC on every read, and a bad one throws instead of returning garbage.
 - A shared 64 MB block cache sits in front of the reads.
 
-## Crash recovery
-
+### crash recovery
 On startup every log left over gets replayed into a memtable, which is flushed to a table right away. Replay stops at the first record that's cut short or fails its checksum, and the file is truncated there. That's exactly what a crash in the middle of an append leaves behind, so you lose that one write and nothing else.
 
 The ordering makes the other crash windows safe too:
 - A table written but not yet in the manifest gets deleted on startup, and its data comes back from the log.
 - A log not yet deleted after a flush just replays values that are already in a table.
 
-## Concurrency
-
+### concurrency
 Reads and writes share a read lock, so neither blocks the other. Only swapping the memtable or the table list takes the write lock, and that holds for microseconds. A write appends to the log and the memtable under one small lock, because two writers racing on the same key must land in the same order in both. The server runs every connection on its own virtual thread. Replies only get flushed when a client stops sending, so pipelined commands share one write.
 
-## Numbers
-
+### numbers
 500k keys, 100 byte values, on a laptop (`java -cp out silt.Bench 500000`):
 
 ```
@@ -77,8 +71,7 @@ random gets, 8 threads        2,913,824 ops/s
 full scan                     8,315,918 keys/s
 ```
 
-## Tests
-
+### tests
 `SiltTest` runs 30,000 random puts, deletes and gets against a `TreeMap`, with small memtables so it flushes and compacts constantly, and reopens the database every 4,000 operations. It also covers:
 - a torn write at the end of the log
 - a corrupted record in the middle of the log
@@ -88,6 +81,5 @@ full scan                     8,315,918 keys/s
 - bloom filter false positive rate
 - the RESP server over a real socket, pipelining included
 
-## Not done
-
+### not done
 Compaction is all-tables-into-one and runs on the writer's thread, so a big compaction stalls writes. A real engine would use levels and a background thread. There are no snapshots and no TTLs.
